@@ -7,6 +7,7 @@ from functions.get_files_info import schema_get_files_info
 from functions.get_file_content import schema_get_file_content
 from functions.write_file import schema_write_file
 from functions.run_python_file import schema_run_python_file
+from functions.call_function import call_function
 
 load_dotenv()
 api_key = os.environ.get("GEMINI_API_KEY")
@@ -27,6 +28,9 @@ All paths you provide should be relative to the working directory. You do not ne
 available_functions = types.Tool(
     function_declarations=[
         schema_get_files_info,
+        schema_get_file_content,
+        schema_write_file,
+        schema_run_python_file
     ]
 )
 
@@ -47,8 +51,14 @@ def main():
     )
     print(response.text)
     function_calls = response.function_calls
-    for function_call_part in function_calls:
-        print(f"Calling function: {function_call_part.name}({function_call_part.args})")
+    if function_calls:
+        for function_call_part in function_calls:
+            #print(f"Calling function: {function_call_part.name}({function_call_part.args})")
+            result = call_function(function_call_part, verbose_mode)
+            if not result.parts[0].function_response.response:
+                raise Exception("No response from function call")
+            if verbose_mode:
+                print(f"-> {result.parts[0].function_response.response}")
     if (verbose_mode):
         print(f"User prompt: {user_prompt}")
         print(f"Prompt tokens: {response.usage_metadata.prompt_token_count}")
