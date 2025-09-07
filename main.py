@@ -44,25 +44,36 @@ def main():
     ]
     verbose_mode = "--verbose" in sys.argv
     # call llm
-    response = client.models.generate_content(
-        model='gemini-2.0-flash-001', 
-        contents=messages,
-        config=types.GenerateContentConfig(tools=[available_functions],system_instruction=system_prompt)
-    )
-    print(response.text)
-    function_calls = response.function_calls
-    if function_calls:
-        for function_call_part in function_calls:
-            #print(f"Calling function: {function_call_part.name}({function_call_part.args})")
-            result = call_function(function_call_part, verbose_mode)
-            if not result.parts[0].function_response.response:
-                raise Exception("No response from function call")
-            if verbose_mode:
-                print(f"-> {result.parts[0].function_response.response}")
-    if (verbose_mode):
-        print(f"User prompt: {user_prompt}")
-        print(f"Prompt tokens: {response.usage_metadata.prompt_token_count}")
-        print(f"Response tokens: {response.usage_metadata.candidates_token_count}")
+    for i in range(0,20):
+        response = client.models.generate_content(
+            model='gemini-2.0-flash-001', 
+            contents=messages,
+            config=types.GenerateContentConfig(tools=[available_functions],system_instruction=system_prompt)
+        )
+        try:
+            if response.candidates:
+                for candidate in response.candidates:
+                    messages.append(candidate.content)
+            function_calls = response.function_calls
+            if function_calls:
+                for function_call_part in function_calls:
+                    #print(f"Calling function: {function_call_part.name}({function_call_part.args})")
+                    result = call_function(function_call_part, verbose_mode)
+                    if not result.parts[0].function_response.response:
+                        raise Exception("No response from function call")
+                    result_content = types.Content(role="user",parts=result.parts)
+                    messages.append(result_content)
+                    if verbose_mode:
+                        print(f"-> {result.parts[0].function_response.response}")
+            elif response.text:
+                print(response.text)
+                break
+            if (verbose_mode):
+                print(f"User prompt: {user_prompt}")
+                print(f"Prompt tokens: {response.usage_metadata.prompt_token_count}")
+                print(f"Response tokens: {response.usage_metadata.candidates_token_count}")
+        except Exception as ex:
+            print(f"exception:{ex}")
 
 
 if __name__ == "__main__":
